@@ -134,12 +134,14 @@ def home(request):
                 "submitted": True,
             })
 
+      
             try:
                 result = generate_packaging(
                     product_name,
                     description,
                     theme,
-                    packaging_type
+                    packaging_type,
+                    product_image_path=default_storage.path(file_path)
                 )
 
                 context["ai_submitted"] = True
@@ -155,5 +157,6 @@ def home(request):
                 context["errors"] = [
                     f"Terjadi kesalahan saat memproses AI: {error}"
                 ]
+
 
     return render(request, "generator/index.html", context)
