@@ -1,0 +1,346 @@
+{% extends "generator/admin/base_admin.html" %}
+
+{% block content %}
+
+<style>
+.products-page {
+    padding: 22px 25px;
+    width: 100%;
+    font-family: Arial, sans-serif;
+    color: #1e293b;
+    box-sizing: border-box;
+}
+
+.products-page * {
+    box-sizing: border-box;
+}
+
+.products-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.products-header h1 {
+    font-size: 21px;
+    color: #172b49;
+    margin: 0;
+    font-weight: 700;
+}
+
+.prototype {
+    background: #edf3ff;
+    color: #3971dc;
+    padding: 5px 12px;
+    border-radius: 15px;
+    font-size: 9px;
+    font-weight: bold;
+}
+
+.breadcrumb {
+    font-size: 10px;
+    color: #94a3b8;
+    margin-bottom: 25px;
+}
+
+.breadcrumb span {
+    color: #3971dc;
+}
+
+.products-intro {
+    margin-bottom: 20px;
+}
+
+.products-intro h2 {
+    font-size: 17px;
+    margin: 0 0 6px;
+    color: #172b49;
+}
+
+.products-intro p {
+    font-size: 10px;
+    color: #94a3b8;
+    margin: 0;
+}
+
+.product-card {
+    background: white;
+    border: 1px solid #edf1f7;
+    border-radius: 9px;
+    padding: 13px;
+    width: 100%;
+    overflow: hidden;
+}
+
+.product-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.products-table {
+    width: 100%;
+    min-width: 550px;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+
+.products-table thead {
+    background: #edf3ff;
+}
+
+.products-table th {
+    padding: 13px 10px;
+    text-align: left;
+    color: #53657f;
+    font-size: 9px;
+    text-transform: uppercase;
+}
+
+.products-table td {
+    padding: 18px 10px;
+    border-bottom: 1px solid #f0f3f8;
+    color: #64748b;
+}
+
+.products-table tbody tr:hover {
+    background: #f8faff;
+}
+
+.product-name {
+    font-weight: bold;
+    color: #26364d !important;
+}
+
+.product-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 12px;
+    font-size: 9px;
+}
+
+.concept {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.pending {
+    background: #fff5dc;
+    color: #b7791f;
+}
+
+.review-btn {
+    background: #edf3ff;
+    color: #3470df;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.review-btn:hover {
+    background: #3470df;
+    color: white;
+}
+
+.planned-card {
+    background: white;
+    border: 1px solid #edf1f7;
+    border-radius: 8px;
+    padding: 15px;
+    margin-top: 15px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.planned-badge {
+    background: #fff4d9;
+    color: #c28b27;
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-size: 9px;
+    font-weight: bold;
+}
+
+.planned-card p {
+    margin: 0;
+    color: #8793a5;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+    .products-page {
+        padding: 15px;
+    }
+
+    .planned-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+</style>
+
+
+<div class="products-page">
+
+    <!-- HEADER -->
+    <div class="products-header">
+
+        <h1>Products &amp; Designs</h1>
+
+        <span class="prototype">
+            PROTOTYPE
+        </span>
+
+    </div>
+
+    <div class="breadcrumb">
+        KreatifAI / Admin / 
+        <span>Products &amp; Designs</span>
+    </div>
+
+
+    <!-- INTRODUCTION -->
+    <div class="products-intro">
+
+        <h2>Review product outputs</h2>
+
+        <p>
+            Plan: review submitted products and inspect image records.
+        </p>
+
+    </div>
+
+
+    <!-- PRODUCT TABLE -->
+    <div class="product-card">
+
+        <div class="product-table-wrapper">
+
+            <table class="products-table">
+
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Submitted By</th>
+                        <th>Status</th>
+                        <th>Files</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td class="product-name">
+                            Popcorn Label
+                        </td>
+
+                        <td>Demo User</td>
+
+                        <td>
+                            <span class="product-status concept">
+                                Sample concept
+                            </span>
+                        </td>
+
+                        <td>4 PNGs</td>
+
+                        <td>
+                            <button
+                                class="review-btn"
+                                onclick="reviewProduct('Popcorn Label')">
+                                Review
+                            </button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td class="product-name">
+                            Banana Chips
+                        </td>
+
+                        <td>Demo User</td>
+
+                        <td>
+                            <span class="product-status pending">
+                                Pending
+                            </span>
+                        </td>
+
+                        <td>Pending</td>
+
+                        <td>
+                            <button
+                                class="review-btn"
+                                onclick="reviewProduct('Banana Chips')">
+                                Review
+                            </button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td class="product-name">
+                            Coffee Beans
+                        </td>
+
+                        <td>Demo User</td>
+
+                        <td>
+                            <span class="product-status concept">
+                                Placeholder
+                            </span>
+                        </td>
+
+                        <td>No Files</td>
+
+                        <td>
+                            <button
+                                class="review-btn"
+                                onclick="reviewProduct('Coffee Beans')">
+                                Review
+                            </button>
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- PLANNED INFORMATION -->
+    <div class="planned-card">
+
+        <span class="planned-badge">
+            PLANNED
+        </span>
+
+        <p>
+            Requires proper models, permissions, and CRUD.
+            These rows are not database records.
+        </p>
+
+    </div>
+
+</div>
+
+
+<script>
+function reviewProduct(productName) {
+    alert(
+        "Product Review\n\n" +
+        "Product: " + productName +
+        "\n\nReview feature is planned for the next development stage."
+    );
+}
+</script>
+
+{% endblock %}

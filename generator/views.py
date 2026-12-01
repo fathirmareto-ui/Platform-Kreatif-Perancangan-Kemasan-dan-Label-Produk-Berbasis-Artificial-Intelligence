@@ -124,6 +124,28 @@ def manage_users(request):
         }
     )
 
+# ==============================
+# PRODUCTS & DESIGNS
+# ==============================
+
+@staff_member_required(login_url="login")
+def products(request):
+    return render(
+        request,
+        "generator/admin/products.html"
+    )
+
+# ==============================
+# ACTIVITY LOG
+# ==============================
+
+@staff_member_required(login_url="login")
+def activity_log(request):
+    return render(
+        request,
+        "generator/admin/activity_log.html",
+        {"active_page": "activity"}
+    )
 
 # ==============================
 # USER HOME / AI GENERATOR

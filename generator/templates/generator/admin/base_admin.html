@@ -43,11 +43,13 @@
                     Products & Designs
                 </a>
 
-                <a href="/admin-dashboard/activity/"
-                   class="nav-link {% if active_page == 'activity' %}active{% endif %}">
-                    <span>◷</span>
-                    Activity Log
+                
+                <a href="{% url 'activity_log' %}"
+                    class="nav-link {% if active_page == 'activity' %}active{% endif %}">
+                        <span>◷</span>
+                        Activity Log
                 </a>
+
             </nav>
         </div>
 

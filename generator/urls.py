@@ -1,3 +1,4 @@
+
 from django.urls import path
 from . import views
 
@@ -25,6 +26,20 @@ urlpatterns = [
         "admin-dashboard/users/",
         views.manage_users,
         name="manage_users"
+    ),
+
+    # PRODUCTS & DESIGNS
+    path(
+        "admin-dashboard/products/",
+        views.products,
+        name="products"
+    ),
+
+     # ACTIVITY LOG
+    path(
+        "admin-dashboard/activity-log/",
+        views.activity_log,
+        name="activity_log"
     ),
 
     # AI GENERATOR
