@@ -1,0 +1,28 @@
+{% extends "generator/base.html" %}
+{% block heading %}Buat Desain{% endblock %}
+{% block content %}
+    <p class="intro">Langkah 3 dari 3　/　Proses desain</p>
+    <h1>{{ project.product_name }}</h1>
+    <div class="card processing">
+        {% if project.status == "failed" %}
+            <h2>Desain belum berhasil dibuat</h2>
+            <p>Periksa foto dan ruang penyimpanan. Untuk kemasan selain kotak, pastikan ComfyUI berjalan dan checkpoint tersedia.</p>
+        {% else %}
+            <div class="spinner"></div>
+            <h2>Sedang membuat desain…</h2>
+            <p>{{ project.theme }} · Menyiapkan variasi dan menyusun hasil desain.</p>
+        {% endif %}
+        {% if project.status == "working" %}
+            <a href="">Perbarui status</a>
+            <script>setTimeout(()=>location.reload(),5000)</script>
+        {% else %}
+            <form id="render" method="post" action="{% url 'generate' project.pk %}">
+                {% csrf_token %}
+                <button>{% if project.status == "failed" %}Coba lagi{% else %}Mulai proses{% endif %}</button>
+            </form>
+            {% if project.status == "ready" %}
+                <script>const f=document.querySelector('#render');f.hidden=true;requestAnimationFrame(()=>setTimeout(()=>f.submit(),150));</script>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endblock %}

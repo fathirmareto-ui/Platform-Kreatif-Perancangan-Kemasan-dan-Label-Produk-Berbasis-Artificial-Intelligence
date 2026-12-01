@@ -1,0 +1,23 @@
+{% extends "generator/base.html" %}
+{% block title %}Informasi produk{% endblock %}
+{% block heading %}Buat Desain{% endblock %}
+{% block content %}
+    <p class="intro">Langkah 1 dari 3　/　Informasi produk</p>
+    <h1>Ceritakan produkmu</h1>
+    <p>Informasi ini akan digunakan untuk menyusun desain produk.</p>
+    <div class="split">
+        <form method="post" class="card fields" enctype="multipart/form-data">
+            {% csrf_token %}{{ form.non_field_errors }}{% for field in form %}
+            <label class="field-{{ field.name }}">{{ field.label }}{{ field }}{{ field.errors }}</label>
+{% endfor %}
+<div class="end">
+    <button>Lanjutkan →</button>
+</div>
+</form>
+<section class="card">
+    <h3>Panduan unggah</h3>
+    <p>Gunakan foto produk yang jelas. Format JPG, PNG, atau WebP, maksimal 5 MB.</p>
+    <p>Untuk mencoba tanpa ComfyUI, pilih bentuk <strong>Kotak · mockup lokal</strong> atau hasil <strong>Label</strong>.</p>
+</section>
+</div>
+{% endblock %}

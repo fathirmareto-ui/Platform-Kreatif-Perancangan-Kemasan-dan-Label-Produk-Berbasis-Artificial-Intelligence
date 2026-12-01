@@ -1,10 +1,24 @@
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
-from django.core.files.storage import default_storage
+from datetime import timedelta
+from pathlib import Path
+from uuid import uuid4
+import logging
+
+from django.conf import settings
+from django.db import transaction
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from PIL import Image, ImageOps
+
+from .forms import ProductForm
+from .models import Project, Design
+from .label_service import _artwork
 from .forms import RegisterForm
 
-from urllib.error import HTTPError, URLError
 from .comfyui_service import generate_packaging
 
 
@@ -18,11 +32,7 @@ def login_view(request):
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
 
-        user = authenticate(
-            request,
-            username=username,
-            password=password
-        )
+        user = authenticate(request, username=username, password=password)
 
         if user is not None:
             login(request, user)
@@ -30,9 +40,7 @@ def login_view(request):
 
         error = "Username atau password salah."
 
-    return render(request, "generator/login.html", {
-        "error": error
-    })
+    return render(request, "generator/login.html", {"error": error})
 
 
 def register_view(request):
@@ -45,118 +53,226 @@ def register_view(request):
         form.save()
         return redirect("login")
 
-    return render(request, "generator/register.html", {
-        "form": form
-    })
+    return render(request, "generator/register.html", {"form": form})
 
 
 def logout_view(request):
     if request.method == "POST":
         logout(request)
-        return redirect("login")
+        return redirect("landing")
 
     return render(request, "generator/logout.html")
 
 
-@login_required(login_url="login")
+THEMES = [
+    ("Minimalis", "Bersih dan sederhana"),
+    ("Modern", "Berani dan kontemporer"),
+    ("Premium", "Elegan dan berkelas"),
+    ("Natural", "Organik dan lembut"),
+]
+BOX_NAMES = ["Kotak tinggi", "Kotak horizontal", "Kotak kubus", "Kotak bergagang"]
+member = login_required(login_url="login")
+
+
+def landing(request):
+    return render(request, "generator/landing.html")
+
+
+def owned(request, pk):
+    return get_object_or_404(Project, owner=request.user, pk=pk)
+
+
+@member
 def dashboard(request):
-    return render(request, "generator/dashboard.html")
+    projects = Project.objects.filter(owner=request.user)
+    return render(request, "generator/dashboard.html", {"projects": projects[:4]})
 
 
-@login_required(login_url="login")
+@member
 def home(request):
-    context = {}
+    form = ProductForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        project = form.save(commit=False)
+        project.owner = request.user
+        project.save()
+        return redirect("theme", project.pk)
+    return render(request, "generator/product.html", {"form": form})
 
-    if request.method == "POST":
-        product_name = request.POST.get("product_name", "").strip()
-        description = request.POST.get("description", "").strip()
-        theme = request.POST.get("theme", "").strip()
-        packaging_type = request.POST.get("packaging_type", "").strip()
-        product_image = request.FILES.get("product_image")
 
-        errors = []
+@member
+def theme(request, pk):
+    project = owned(request, pk)
+    if project.status != "draft":
+        return redirect("project", pk)
+    if request.method == "POST" and request.POST.get("theme") in dict(THEMES):
+        Project.objects.filter(pk=pk, status="draft").update(
+            theme=request.POST["theme"], status="ready"
+        )
+        return redirect("project", pk)
+    return render(
+        request, "generator/theme.html", {"project": project, "themes": THEMES}
+    )
 
-        valid_packaging_types = [
-            "standing_pouch",
-            "box",
-            "bottle",
-            "sachet",
-            "jar",
-            "can",
-        ]
 
-        if not product_name:
-            errors.append("Nama produk wajib diisi.")
+@member
+def project_view(request, pk):
+    project = owned(request, pk)
+    if project.status == "draft":
+        return redirect("theme", pk)
+    # A stopped development server may leave an interrupted render behind.
+    if project.status == "working" and project.updated < timezone.now() - timedelta(
+        hours=1
+    ):
+        Project.objects.filter(pk=pk, status="working", updated=project.updated).update(
+            status="failed"
+        )
+        project.refresh_from_db()
+    page = "results" if project.status == "done" else "processing"
+    return render(request, f"generator/{page}.html", {"project": project})
 
-        if not description:
-            errors.append("Deskripsi produk wajib diisi.")
 
-        if theme not in ["Minimalis", "Premium", "Modern", "Natural"]:
-            errors.append("Silakan pilih tema desain.")
-
-        if packaging_type not in valid_packaging_types:
-            errors.append("Silakan pilih jenis kemasan.")
-
-        if not product_image:
-            errors.append("Silakan unggah foto produk.")
-
-        elif product_image.size > 5 * 1024 * 1024:
-            errors.append("Ukuran foto maksimal 5 MB.")
-
-        elif product_image.content_type not in [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ]:
-            errors.append("Format foto harus JPG, PNG, atau WebP.")
-
-        if errors:
-            context.update({
-                "errors": errors,
-                "product_name": product_name,
-                "description": description,
-                "theme": theme,
-                "packaging_type": packaging_type,
-            })
-
-        else:
-            file_path = default_storage.save(
-                f"uploads/{product_image.name}",
-                product_image
+def render_designs(project):
+    images = []
+    if project.output in {"both", "packaging"}:
+        result = generate_packaging(
+            project.product_name,
+            project.description,
+            project.theme,
+            project.packaging_type,
+            product_image_path=project.photo.path,
+            palette_offset=project.variation,
+        )
+        if len(result["images"]) != 4:
+            raise RuntimeError("Empat variasi kemasan belum lengkap.")
+        for index, url in enumerate(result["images"]):
+            title = (
+                BOX_NAMES[index]
+                if project.packaging_type in {"box", "box_ai"}
+                else f"Kemasan {index + 1}"
             )
-
-            context.update({
-                "product_name": product_name,
-                "description": description,
-                "theme": theme,
-                "packaging_type": packaging_type,
-                "image_url": default_storage.url(file_path),
-                "submitted": True,
-            })
-
-      
-            try:
-                result = generate_packaging(
-                    product_name,
-                    description,
-                    theme,
-                    packaging_type,
-                    product_image_path=default_storage.path(file_path)
+            images.append(("Kemasan", title, url.removeprefix(settings.MEDIA_URL)))
+    if project.output in {"both", "label"}:
+        folder = Path(settings.MEDIA_ROOT) / "generated"
+        folder.mkdir(parents=True, exist_ok=True)
+        with Image.open(project.photo.path) as source:
+            photo = ImageOps.exif_transpose(source).convert("RGB")
+            for index in range(4):
+                label = _artwork(
+                    project.product_name,
+                    project.description,
+                    project.theme,
+                    photo,
+                    index,
+                    palette_offset=project.variation,
                 )
-
-                context["ai_submitted"] = True
-                context["prompt_id"] = result.get("prompt_id")
-                context["generated_images"] = result.get("images", [])
-
-            except (HTTPError, URLError, TimeoutError) as error:
-                context["errors"] = [
-                    f"Gagal menghubungi ComfyUI: {error}"
-                ]
-
-            except Exception as error:
-                context["errors"] = [
-                    f"Terjadi kesalahan saat memproses AI: {error}"
-                ]
+                name = f"label_{uuid4().hex}.png"
+                label.save(folder / name)
+                images.append(("Label", f"Label {index + 1}", f"generated/{name}"))
+    return images
 
 
-    return render(request, "generator/index.html", context)
+@member
+@require_POST
+def generate(request, pk):
+    project = owned(request, pk)
+    started = timezone.now()
+    claimed = Project.objects.filter(pk=pk, status__in=["ready", "failed"]).update(
+        status="working", updated=started
+    )
+    if claimed:
+        try:
+            images = render_designs(project)
+            with transaction.atomic():
+                completed = Project.objects.filter(
+                    pk=pk, status="working", updated=started
+                ).update(status="done", updated=timezone.now())
+                if completed:
+                    Design.objects.bulk_create(
+                        [
+                            Design(project=project, kind=k, title=t, image=p)
+                            for k, t, p in images
+                        ]
+                    )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Generation failed for project %s", pk
+            )
+            Project.objects.filter(pk=pk, updated=started).update(status="failed")
+    return redirect("project", pk)
+
+
+@member
+@require_POST
+def regenerate(request, pk):
+    project = owned(request, pk)
+    if project.status != "done":
+        return redirect("project", pk)
+    project.variation += 1
+    project.pk = None
+    project.saved = False
+    project.status = "ready"
+    project.updated = timezone.now()
+    project.save()
+    return redirect("project", project.pk)
+
+
+@member
+def collection(request):
+    projects = Project.objects.filter(owner=request.user)
+    saved = request.GET.get("filter") == "saved"
+    return render(
+        request,
+        "generator/collection.html",
+        {
+            "projects": projects.filter(saved=True) if saved else projects,
+            "saved": saved,
+        },
+    )
+
+
+@member
+@require_POST
+def bookmark(request, pk):
+    Project.objects.filter(owner=request.user, pk=pk, status="done").update(
+        saved=request.POST.get("save") == "yes"
+    )
+    return redirect("project", pk)
+
+
+@member
+def preview(request, pk, download=False):
+    design = get_object_or_404(
+        Design.objects.select_related("project"), pk=pk, project__owner=request.user
+    )
+    if download:
+        return FileResponse(
+            design.image.open("rb"), as_attachment=True, filename=f"{design.title}.png"
+        )
+    return render(
+        request, "generator/preview.html", {"design": design, "project": design.project}
+    )
+
+
+@member
+def profile(request):
+    if request.method == "POST":
+        request.user.first_name = request.POST.get("name", "").strip()[:150]
+        request.user.save(update_fields=["first_name"])
+        return redirect("profile")
+    return render(request, "generator/profile.html")
+
+
+@member
+def uploaded_media(request, path):
+    """Serve workspace media only to its owner in the local Django app."""
+    if path.startswith("generated/"):
+        item = get_object_or_404(
+            Design.objects.filter(project__owner=request.user, image=path)[:1]
+        )
+        field = item.image
+    else:
+        item = get_object_or_404(
+            Project.objects.filter(owner=request.user, photo=path)[:1]
+        )
+        field = item.photo
+    return FileResponse(field.open("rb"))

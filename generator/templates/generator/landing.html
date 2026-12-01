@@ -1,0 +1,38 @@
+{% extends "generator/base.html" %}
+{% load static %}
+{% block title %}Desain kemasan dan label produk{% endblock %}
+{% block layout %}
+    <div class="public">
+        <header><a class="brand" href="{% url 'landing' %}"><i>K</i> KreatifAI</a><a class="btn" href="{% url 'login' %}">{% if user.is_authenticated %}Dashboard{% else %}Login{% endif %}</a>
+        </header>
+        <main>
+            <section class="hero">
+                <div>
+                    <small>STUDIO DESAIN KEMASAN</small>
+                    <h1>Dari foto produk ke desain kemasan.</h1>
+                    <p>KreatifAI membantu kamu mengubah foto dan cerita produk menjadi empat pilihan desain. Eksplorasi bentuk kemasan, pilih gaya label, lalu unduh hasil favoritmu.</p><a class="btn" href="{% url 'home' %}">Mulai buat desain →</a> <a class="lightlink" href="#cara">Cara kerja ↓</a>
+                </div>
+                <figure><img src="{% static 'generator/contoh.webp' %}"
+                             alt="Contoh kotak kopi Nusa dengan foto produk dan label bergaya natural"><figcaption>Contoh desain　/　Kopi Nusa</figcaption>
+                </figure>
+            </section>
+            <section id="cara">
+                <h2>Cara kerja KreatifAI</h2>
+                <div class="steps">
+                    <article>
+                        <h3>Unggah produk</h3>
+                        <p>Tambahkan nama, deskripsi, dan foto produkmu.</p>
+                    </article>
+                    <article>
+                        <h3>Pilih tema</h3>
+                        <p>Tentukan gaya visual serta jenis kemasan atau label.</p>
+                    </article>
+                    <article>
+                        <h3>Pilih dan unduh</h3>
+                        <p>Bandingkan empat variasi, simpan proyek, dan unduh PNG.</p>
+                    </article>
+                </div>
+            </section>
+        </main>
+    </div>
+{% endblock %}

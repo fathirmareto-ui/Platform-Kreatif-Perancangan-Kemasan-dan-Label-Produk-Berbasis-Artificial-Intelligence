@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}Workspace{% endblock %} · KreatifAI</title><link rel="stylesheet"
+                                                                              href="{% static 'generator/workspace.css' %}">
+    </head>
+    <body>
+        {% block layout %}
+            <div class="workspace">
+                <aside><a class="brand" href="{% url 'dashboard' %}"><i>K</i> KreatifAI</a><small>WORKSPACE</small>
+                    <nav>
+                        {% with current=request.resolver_match.url_name %}
+                            <a {% if current == 'dashboard' %}aria-current="page"{% endif %}
+                               href="{% url 'dashboard' %}">1.　Dashboard</a><a {% if current == 'home' or current == 'theme' or project.status == 'ready' or project.status == 'working' %}aria-current="page"{% endif %}
+                                                                               href="{% url 'home' %}">2.　Buat Desain</a><a {% if current == 'collection' or current == 'preview' or project.status == 'done' %}aria-current="page"{% endif %}
+                                                                                                                            href="{% url 'collection' %}">3.　Hasil Desain</a><a {% if current == 'profile' %}aria-current="page"{% endif %}
+                                                                                                                                                                                href="{% url 'profile' %}">4.　Pengaturan</a>{% endwith %}</nav>
+                    <div class="identity">
+                        <i>{{ user.username|first|upper }}</i>
+                        <div><strong>{{ user.first_name|default:user.username }}</strong><a href="{% url 'logout' %}">Keluar</a>
+                        </div>
+                    </div>
+                </aside>
+                <main>
+                    <header>
+                        <small>KreatifAI　/　User Workspace</small>
+                        <h2>{% block heading %}Dashboard{% endblock %}</h2>
+                    </header>
+                    <div class="content">
+                        {% block content %}{% endblock %}
+                    </div>
+                </main>
+            </div>
+        {% endblock %}
+    </body>
+</html>

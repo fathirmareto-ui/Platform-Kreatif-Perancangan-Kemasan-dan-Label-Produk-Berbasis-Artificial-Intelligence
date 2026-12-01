@@ -5,6 +5,9 @@ import urllib.request
 import urllib.parse
 from pathlib import Path
 import mimetypes
+from io import BytesIO
+
+from PIL import Image
 
 from django.conf import settings
 from .label_service import add_product_label
@@ -130,6 +133,8 @@ PACKAGING_ALIASES = {
     "paper_lunch_box": "lunch_box",
     "box_makanan": "lunch_box",
 
+    "bottle": "plastic_bottle",
+    "box_ai": "box_tall",
     "plastic_bottle": "plastic_bottle",
     "botol": "plastic_bottle",
     "botol_plastik": "plastic_bottle",
@@ -150,7 +155,8 @@ PACKAGING_ALIASES = {
 
 
 def get_packaging_config(packaging_type):
-    normalized = PACKAGING_ALIASES.get(packaging_type, packaging_type)
+    value = str(packaging_type or "").strip().lower().replace("-", "_").replace(" ", "_")
+    normalized = PACKAGING_ALIASES.get(value, value)
     if normalized not in PACKAGING_CONFIGS:
         raise ValueError("Jenis kemasan tidak valid.")
     return PACKAGING_CONFIGS[normalized]
@@ -309,191 +315,211 @@ def build_negative_prompt(extra_negative=""):
     return base_negative
 
 
-def generate_packaging(
-    product_name,
-    description,
-    theme,
-    packaging_type,
-    product_image_path=None
-):
 
-    selected = get_packaging_config(packaging_type)
-    
-def generate_packaging(
-    product_name,
-    description,
-    theme,
-    packaging_type,
-    product_image_path=None
-):
-        # MODE KHUSUS BOX:
-    # untuk box kita tidak pakai ComfyUI dulu,
-    # supaya hasil lebih rapi, lebih cepat, dan tetap 4 desain.
-    if packaging_type == "box":
-        output_dir = Path(settings.MEDIA_ROOT) / "generated"
-        reference_dir = Path(settings.MEDIA_ROOT) / "reference_packaging"
-        base_box_path = reference_dir / "box_tall_blank.png"
+BOX_VARIANT_DIRECTIONS = (
+    "navy and gold, elegant organic lines, layered caramel-colored illustrations",
+    "warm cream and orange, bold geometric curves, contemporary printed shapes",
+    "forest green and bronze, artisanal hand drawn botanical linework",
+    "purple and sunshine yellow, playful bright abstract geometric art",
+)
 
-        generated_files = generate_box_packaging_series(
-            product_name=product_name,
-            description=description,
-            theme=theme,
-            product_image_path=product_image_path,
-            base_box_path=base_box_path,
-            output_dir=output_dir,
-            count=4
+
+def _load_workflow():
+    workflow_path = Path(settings.BASE_DIR) / "KreatifAI_API.json"
+    if not workflow_path.is_file():
+        raise FileNotFoundError(f"Workflow ComfyUI tidak ditemukan: {workflow_path}")
+    with workflow_path.open("r", encoding="utf-8") as file:
+        workflow = json.load(file)
+
+    required = ("2", "3", "4", "5", "7", "8", "9")
+    missing = [node for node in required if node not in workflow]
+    if missing:
+        raise ValueError(
+            "Workflow KreatifAI_API.json tidak cocok. Node hilang: "
+            + ", ".join(missing)
+        )
+    return workflow
+
+
+def _render_comfyui_image(workflow, prompt, negative, width=512, height=512, steps=20):
+    # Selalu satu gambar untuk penggunaan VRAM lebih ringan.
+    data = json.loads(json.dumps(workflow))
+    data["3"]["inputs"]["text"] = prompt
+    data["5"]["inputs"]["text"] = negative
+    data["4"]["inputs"].update({
+        "seed": uuid.uuid4().int % (2**63),
+        "steps": steps,
+        "cfg": 6.5,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 1.0,
+        "latent_image": ["8", 0],
+    })
+    data["8"]["inputs"].update({
+        "width": width, "height": height, "batch_size": 1,
+    })
+    # Tidak gunakan LoadImage lama. Node tersebut berisi images.webp
+    # dan tidak diperlukan untuk text-to-image artwork.
+    data.pop("10", None)
+    data.pop("11", None)
+    # Buang checkpoint duplikat yang tidak terpakai bila ada.
+    data.pop("1", None)
+
+    prompt_id = submit_workflow(data)
+    history = wait_for_history(prompt_id, max_attempts=120, sleep_seconds=2)
+    status = history.get("status", {})
+    if status.get("status_str") == "error":
+        raise RuntimeError(f"ComfyUI gagal memproses prompt {prompt_id}. Periksa log ComfyUI.")
+    images = history.get("outputs", {}).get("9", {}).get("images", [])
+    if not images:
+        raise RuntimeError(
+            f"ComfyUI tidak mengeluarkan gambar untuk prompt {prompt_id}. "
+            "Periksa hasil node SaveImage (9) dan log ComfyUI."
+        )
+    raw = download_comfyui_image(images[0])
+    with Image.open(BytesIO(raw)) as source:
+        rendered = source.convert("RGB")
+    return rendered, prompt_id
+
+
+def _generate_box_ai(product_name, description, theme, product_image_path):
+    """Empat artwork AI, ditempelkan ke empat bentuk kotak yang tetap utuh."""
+    if not product_image_path or not Path(product_image_path).is_file():
+        raise FileNotFoundError("Foto produk tidak ditemukan. Silakan upload ulang.")
+
+    base = _load_workflow()
+    backgrounds = []
+    prompt_ids = []
+
+    # Penting: hasil AI adalah pola/grafis latar, bukan kotak 3D,
+    # sehingga bentuk kemasan tidak ikut terdistorsi.
+    for variant, direction in enumerate(BOX_VARIANT_DIRECTIONS, start=1):
+        prompt = (
+            f"Professional illustrated retail packaging artwork for {product_name}. "
+            f"The actual product is: {description}. "
+            f"Design theme: {theme}. "
+            f"Color palette and visual direction: {direction}. "
+
+            "Create beautiful commercial food or product packaging artwork "
+            "that clearly represents the actual product described above. "
+            "Feature recognizable illustrations of the real product, "
+            "with accurate appearance, texture, color, and shape. "
+
+            "The product illustration must be the main decorative element, "
+            "not random abstract shapes. "
+
+            "Attractive professional graphic composition, harmonious colors, "
+            "premium retail illustration, visually balanced decoration. "
+            "Flat 2D packaging artwork, not a 3D mockup. "
+            "No text, no letters, no logos, no watermark."
         )
 
-        return {
-            "prompt_id": f"box-{uuid.uuid4().hex[:8]}",
-            "images": [
-                f"{settings.MEDIA_URL}generated/{Path(file_path).name}"
-                for file_path in generated_files
-            ]
-        }
-        
-    # 1. Mengambil konfigurasi kemasan
-    selected = get_packaging_config(packaging_type)
+        negative = (
+            "box, cardboard carton, bottle, jar, pouch, multiple packages, photography, "
+            "room, studio, realistic 3D mockup, split screen, collage, watermark, "
+            "text, typography, words, numbers, letters, brand names, gibberish"
+        )
+        try:
+            artwork, prompt_id = _render_comfyui_image(
+                base, prompt, negative, width=512, height=512, steps=20
+            )
+        except (OSError, TimeoutError) as error:
+            raise RuntimeError(
+                f"Artwork AI {variant}/4 gagal. Pastikan ComfyUI Desktop aktif "
+                f"di {COMFYUI_URL}. Detail: {error}"
+            ) from error
+        backgrounds.append(artwork)
+        prompt_ids.append(prompt_id)
 
-    # 2. Baca workflow dasar
-    workflow_path = Path(settings.BASE_DIR) / "KreatifAI_API.json"
-    with open(workflow_path, "r", encoding="utf-8") as file:
-        base_workflow = json.load(file)
-
-
-    # 2. Baca workflow dasar
-    workflow_path = Path(settings.BASE_DIR) / "KreatifAI_API.json"
-    with open(workflow_path, "r", encoding="utf-8") as file:
-        base_workflow = json.load(file)
-
-    # 3. Siapkan prompt
-    prompt = build_prompt(
+    output_dir = Path(settings.MEDIA_ROOT) / "generated"
+    base_box = REFERENCE_DIR / "box_tall_blank.png"
+    generated_files = generate_box_packaging_series(
         product_name=product_name,
         description=description,
         theme=theme,
-        shape_prompt=selected["shape_prompt"],
+        product_image_path=product_image_path,
+        base_box_path=base_box,
+        output_dir=output_dir,
+        count=4,
+        artwork_images=backgrounds,
     )
+    return {
+        "prompt_id": prompt_ids[-1],
+        "prompt_ids": prompt_ids,
+        "generation_mode": "ComfyUI artwork + mockup terkontrol",
+        "images": [
+            f"{settings.MEDIA_URL}generated/{Path(path).name}"
+            for path in generated_files
+        ],
+    }
 
-    negative_prompt = build_negative_prompt(selected.get("negative", ""))
-    
-    # Khusus Box: AI membuat artwork, bukan bentuk kotaknya.
-    if selected["reference"] == "box_tall_blank.png":
-        prompt = (
-            f"Beautiful flat 2D packaging label artwork for {product_name}. "
-            f"Product information: {description}. "
-            f"Visual style: {theme}. "
-            "Eye-catching premium retail packaging graphic design. "
-            "Large colorful product illustration matching the description. "
-            "Appetizing product imagery, attractive colors and patterns. "
-            "One complete flat artwork composition. "
-            "Professional illustration and decorative details. "
-            "No packaging mockup, no cardboard box, no 3D objects. "
-            "No lettering or words; product name will be added separately."
+
+def generate_packaging(product_name, description, theme, packaging_type,
+                       product_image_path=None, palette_offset=0):
+    """Entry point yang tetap cocok dengan pemanggilan views.py lama."""
+    if packaging_type == "box":
+        paths = generate_box_packaging_series(
+            product_name, description, theme, product_image_path,
+            REFERENCE_DIR / "box_tall_blank.png", Path(settings.MEDIA_ROOT) / "generated",
+            palette_offset=palette_offset,
         )
+        return {"images": [f"{settings.MEDIA_URL}generated/{Path(p).name}" for p in paths]}
+    normalized = str(packaging_type or "").strip().lower().replace("-", "_").replace(" ", "_")
+    normalized = PACKAGING_ALIASES.get(normalized, normalized)
+    selected = get_packaging_config(normalized)
 
-        negative_prompt = (
-            "3d box, cardboard mockup, bottle, pouch, "
-            "multiple packages, product photography scene, "
-            "collage, split layout, blank artwork, "
-            "unreadable text, letters, watermark, blurry"
-        )
+    # Mode Box: benar-benar meminta 4 artwork ke ComfyUI.
+    if normalized == "box_tall":
+        return _generate_box_ai(product_name, description, theme, product_image_path)
 
-
-    # 4. Cek reference image
+    # Kemasan lain tetap memakai alur semula (4 gambar berurutan).
+    base_workflow = _load_workflow()
+    prompt = build_prompt(product_name, description, theme, selected["shape_prompt"])
+    negative = build_negative_prompt(selected.get("negative", ""))
     reference_path = REFERENCE_DIR / selected["reference"]
-    use_reference = (
-    reference_path.exists()
-    and selected["reference"] != "box_tall_blank.png"
-)
-
-    uploaded_reference_name = None
-    if use_reference:
-        uploaded_reference_name = upload_image_to_comfyui(reference_path)
-
-    # 5. Folder output
+    uploaded_reference_name = (
+        upload_image_to_comfyui(reference_path) if reference_path.is_file() else
+        upload_image_to_comfyui(Path(product_image_path)) if product_image_path else None
+    )
     output_dir = Path(settings.MEDIA_ROOT) / "generated"
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    generated_images = []
+    generated = []
     last_prompt_id = None
 
-    # 6. Generate 4 variasi satu per satu (lebih stabil)
-    for _ in range(4):
-        workflow = json.loads(json.dumps(base_workflow))  # deep copy
-
-        # Isi prompt
+    for index in range(4):
+        workflow = json.loads(json.dumps(base_workflow))
         workflow["3"]["inputs"]["text"] = prompt
-        workflow["5"]["inputs"]["text"] = negative_prompt
-
-        # Atur sampler
-        workflow["4"]["inputs"]["seed"] = uuid.uuid4().int % (2**63)
-        workflow["4"]["inputs"]["steps"] = 30
-        workflow["4"]["inputs"]["cfg"] = 7
-        workflow["4"]["inputs"]["sampler_name"] = "dpmpp_2m"
-        workflow["4"]["inputs"]["scheduler"] = "karras"
-
-        # Generate satu per satu
-        workflow["8"]["inputs"]["batch_size"] = 1
-        workflow["8"]["inputs"]["width"] = selected["width"]
-        workflow["8"]["inputs"]["height"] = selected["height"]
-
-        # Pakai reference image kalau ada
-        if use_reference and uploaded_reference_name:
+        workflow["5"]["inputs"]["text"] = negative
+        workflow["4"]["inputs"].update({
+            "seed": uuid.uuid4().int % (2**63), "steps": 20, "cfg": 7,
+            "sampler_name": "dpmpp_2m", "scheduler": "karras",
+        })
+        workflow["8"]["inputs"].update({
+            "batch_size": 1, "width": selected["width"], "height": selected["height"],
+        })
+        if uploaded_reference_name:
             workflow["10"]["inputs"]["image"] = uploaded_reference_name
             workflow["4"]["inputs"]["latent_image"] = ["11", 0]
             workflow["4"]["inputs"]["denoise"] = selected["denoise"]
         else:
-            # fallback text-to-image
             workflow["4"]["inputs"]["latent_image"] = ["8", 0]
             workflow["4"]["inputs"]["denoise"] = 1.0
+            workflow.pop("10", None)
+            workflow.pop("11", None)
 
-        # Submit ke ComfyUI
         prompt_id = submit_workflow(workflow)
         last_prompt_id = prompt_id
-
-        # Tunggu selesai
         history = wait_for_history(prompt_id)
-
-        # Ambil hasil
-        outputs = history.get("outputs", {})
-        images = outputs.get("9", {}).get("images", [])
-
+        images = history.get("outputs", {}).get("9", {}).get("images", [])
         if not images:
-            continue
-
-        image_info = images[0]
-        image_data = download_comfyui_image(image_info)
-
+            raise RuntimeError(f"Gagal menghasilkan desain {index + 1}/4 pada ComfyUI.")
+        image_data = download_comfyui_image(images[0])
         output_name = f"kemasan_{uuid.uuid4().hex}.png"
         output_path = output_dir / output_name
-
-        with open(output_path, "wb") as file:
+        with output_path.open("wb") as file:
             file.write(image_data)
+        add_product_label(output_path, product_name)
+        generated.append(f"{settings.MEDIA_URL}generated/{output_name}")
 
-        # Tambahkan label teks produk (opsional sesuai fungsi kamu)
-        
-        
-        if selected["reference"] == "box_tall_blank.png":
-            add_product_label(
-                output_path,
-                product_name,
-                reference_path=reference_path,
-                product_image_path=product_image_path
-            )
-        else:
-            add_product_label(output_path, product_name)
-
-
-
-        generated_images.append(f"{settings.MEDIA_URL}generated/{output_name}")
-
-    if not generated_images:
-        raise RuntimeError(
-            "ComfyUI tidak menghasilkan gambar. "
-            "Periksa workflow, reference image, dan log ComfyUI."
-        )
-
-    return {
-        "prompt_id": last_prompt_id,
-        "images": generated_images
-    }
+    return {"prompt_id": last_prompt_id, "images": generated,
+            "generation_mode": "ComfyUI mockup"}

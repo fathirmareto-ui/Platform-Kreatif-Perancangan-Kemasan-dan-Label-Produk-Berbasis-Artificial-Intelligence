@@ -1,0 +1,9 @@
+{% extends "generator/base.html" %}
+{% block heading %}Hasil Desain{% endblock %}
+{% block content %}
+    <h1>Koleksi desainmu</h1>
+    <div class="actions"><a class="{% if not saved %}btn{% endif %}"
+                            href="{% url 'collection' %}">Semua riwayat</a><a class="{% if saved %}btn{% endif %}" href="?filter=saved">Tersimpan</a>
+    </div>
+    {% include "generator/rows.html" %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "generator/base.html" %}
+{% block layout %}
+    <main class="auth">
+        <section><a class="brand" href="{% url 'landing' %}"><i>K</i> KreatifAI</a>
+            <div>
+                <h1>{% block slogan %}Turn ideas into packaging{% endblock %}</h1>
+                <p>Upload product photos, explore creative directions, and generate packaging concepts.</p>
+            </div>
+        </section>
+        <div class="authmain">
+            <article class="card">
+                <h1>
+                    {% block formtitle %}{% endblock %}
+                </h1>
+                <p>Lanjutkan perjalanan desain kemasanmu.</p>
+                {% block form %}{% endblock %}
+            </article>
+        </div>
+    </main>
+{% endblock %}
