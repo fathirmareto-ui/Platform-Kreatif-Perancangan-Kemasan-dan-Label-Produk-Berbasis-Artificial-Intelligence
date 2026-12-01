@@ -1,0 +1,92 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin KreatifAI{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'generator/admin/css/admin.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<div class="admin-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-logo">K</div>
+            <span>KreatifAI</span>
+        </div>
+
+        <div class="sidebar-section">
+            <p class="sidebar-label">ADMIN</p>
+
+            <nav class="sidebar-nav">
+                <a href="/admin-dashboard/"
+                   class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+                    <span>▦</span>
+                    Admin Dashboard
+                </a>
+
+                <a href="/admin-dashboard/users/"
+                   class="nav-link {% if active_page == 'users' %}active{% endif %}">
+                    <span>♙</span>
+                    Manage Users
+                </a>
+
+                <a href="/admin-dashboard/products/"
+                   class="nav-link {% if active_page == 'products' %}active{% endif %}">
+                    <span>▣</span>
+                    Products & Designs
+                </a>
+
+                <a href="/admin-dashboard/activity/"
+                   class="nav-link {% if active_page == 'activity' %}active{% endif %}">
+                    <span>◷</span>
+                    Activity Log
+                </a>
+            </nav>
+        </div>
+
+        <div class="sidebar-footer">
+            <strong>Project Team</strong>
+            <span>KreatifAI / PBL</span>
+            <a href="/logout/" class="logout-link">↪ Logout</a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <div class="breadcrumb">
+                    KreatifAI / Admin
+                </div>
+                <h1>{% block page_title %}Admin Dashboard{% endblock %}</h1>
+            </div>
+
+            <div class="prototype-badge">
+                ADMIN PANEL
+            </div>
+        </header>
+
+        <section class="page-content">
+            {% block content %}
+            {% endblock %}
+        </section>
+
+    </main>
+
+</div>
+
+<script src="{% static 'generator/admin/js/admin.js' %}"></script>
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

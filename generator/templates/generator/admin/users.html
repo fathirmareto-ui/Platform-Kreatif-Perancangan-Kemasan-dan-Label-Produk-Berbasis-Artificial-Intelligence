@@ -1,0 +1,236 @@
+
+{% extends "generator/admin/base_admin.html" %}
+
+{% block title %}Manage Users | KreatifAI{% endblock %}
+
+{% block page_title %}Manage Users{% endblock %}
+
+{% block content %}
+
+<!-- PAGE INTRODUCTION -->
+<div class="page-intro">
+
+    <p class="intro-subtitle">
+        KreatifAI / Administration
+    </p>
+
+    <h2>User management</h2>
+
+    <p>
+        Manage and monitor registered KreatifAI accounts.
+    </p>
+
+</div>
+
+
+<!-- USER STATISTICS -->
+<div class="stats-grid">
+
+    <!-- TOTAL USERS -->
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <div class="stat-icon users-icon">♙</div>
+            <span>Total Users</span>
+        </div>
+
+        <h3>{{ total_users }}</h3>
+
+        <p>Registered accounts</p>
+
+    </div>
+
+
+    <!-- ACTIVE USERS -->
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <div class="stat-icon products-icon">✓</div>
+            <span>Active Users</span>
+        </div>
+
+        <h3>{{ active_users }}</h3>
+
+        <p>Active accounts</p>
+
+    </div>
+
+
+    <!-- INACTIVE USERS -->
+    <div class="stat-card">
+
+        <div class="stat-top">
+            <div class="stat-icon designs-icon">!</div>
+            <span>Inactive Users</span>
+        </div>
+
+        <h3>{{ inactive_users }}</h3>
+
+        <p>Inactive accounts</p>
+
+    </div>
+
+</div>
+
+
+<!-- USER MANAGEMENT TABLE -->
+<div class="content-card user-management">
+
+    <div class="table-heading">
+
+        <div>
+            <h3>Registered Users</h3>
+
+            <p>
+                Review all registered accounts in the system.
+            </p>
+        </div>
+
+    </div>
+
+
+    <!-- SEARCH FORM -->
+    <form method="GET" class="search-form">
+
+        <input
+            type="text"
+            name="search"
+            placeholder="Search username or email..."
+            value="{{ search }}"
+        >
+
+        <button type="submit" class="primary-button">
+            Search
+        </button>
+
+        {% if search %}
+            <a href="{% url 'manage_users' %}" class="reset-link">
+                Reset
+            </a>
+        {% endif %}
+
+    </form>
+
+
+    <!-- USERS TABLE -->
+    <div class="table-wrapper">
+
+        <table class="admin-table">
+
+            <thead>
+                <tr>
+                    <th>NAME</th>
+                    <th>EMAIL</th>
+                    <th>ROLE</th>
+                    <th>STATUS</th>
+                    <th>JOINED</th>
+                </tr>
+            </thead>
+
+
+            <tbody>
+
+                {% for user in users %}
+
+                <tr>
+
+                    <!-- USERNAME -->
+                    <td>
+                        <div class="user-name">
+
+                            <div class="user-avatar">
+                                {{ user.username|first|upper }}
+                            </div>
+
+                            <strong>
+                                {{ user.username }}
+                            </strong>
+
+                        </div>
+                    </td>
+
+
+                    <!-- EMAIL -->
+                    <td>
+                        {{ user.email|default:"-" }}
+                    </td>
+
+
+                    <!-- ROLE -->
+                    <td>
+
+                        {% if user.is_superuser %}
+
+                            <span class="role-badge admin-role">
+                                Super Admin
+                            </span>
+
+                        {% elif user.is_staff %}
+
+                            <span class="role-badge admin-role">
+                                Admin
+                            </span>
+
+                        {% else %}
+
+                            <span class="role-badge user-role">
+                                User
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <!-- STATUS -->
+                    <td>
+
+                        {% if user.is_active %}
+
+                            <span class="status-badge active-status">
+                                Active
+                            </span>
+
+                        {% else %}
+
+                            <span class="status-badge inactive-status">
+                                Inactive
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <!-- JOINED DATE -->
+                    <td>
+                        {{ user.date_joined|date:"d M Y" }}
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="5" class="empty-table">
+                        No users found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- TABLE FOOTER -->
+    <p class="table-footer">
+        Showing {{ users|length }} user(s).
+    </p>
+
+</div>
+
+{% endblock %}

@@ -1,15 +1,25 @@
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model
 from django.shortcuts import render, redirect
 from django.core.files.storage import default_storage
+
 from .forms import RegisterForm
 
 from urllib.error import HTTPError, URLError
 from .comfyui_service import generate_packaging
 
 
+# ==============================
+# LOGIN
+# ==============================
+
 def login_view(request):
     if request.user.is_authenticated:
+        if request.user.is_staff:
+            return redirect("admin_dashboard")
+
         return redirect("dashboard")
 
     error = None
@@ -26,6 +36,12 @@ def login_view(request):
 
         if user is not None:
             login(request, user)
+
+            # Admin masuk ke Admin Dashboard
+            if user.is_staff:
+                return redirect("admin_dashboard")
+
+            # User biasa masuk ke Dashboard User
             return redirect("dashboard")
 
         error = "Username atau password salah."
@@ -35,8 +51,15 @@ def login_view(request):
     })
 
 
+# ==============================
+# REGISTER
+# ==============================
+
 def register_view(request):
     if request.user.is_authenticated:
+        if request.user.is_staff:
+            return redirect("admin_dashboard")
+
         return redirect("dashboard")
 
     form = RegisterForm(request.POST or None)
@@ -50,6 +73,10 @@ def register_view(request):
     })
 
 
+# ==============================
+# LOGOUT
+# ==============================
+
 def logout_view(request):
     if request.method == "POST":
         logout(request)
@@ -58,10 +85,49 @@ def logout_view(request):
     return render(request, "generator/logout.html")
 
 
+# ==============================
+# USER DASHBOARD
+# ==============================
+
 @login_required(login_url="login")
 def dashboard(request):
     return render(request, "generator/dashboard.html")
 
+
+# ==============================
+# ADMIN DASHBOARD
+# ==============================
+
+@staff_member_required(login_url="login")
+def admin_dashboard(request):
+    return render(
+        request,
+        "generator/admin/dashboard.html"
+    )
+
+
+# ==============================
+# MANAGE USERS
+# ==============================
+
+@staff_member_required(login_url="login")
+def manage_users(request):
+    User = get_user_model()
+
+    users = User.objects.all().order_by("-date_joined")
+
+    return render(
+        request,
+        "generator/admin/users.html",
+        {
+            "users": users
+        }
+    )
+
+
+# ==============================
+# USER HOME / AI GENERATOR
+# ==============================
 
 @login_required(login_url="login")
 def home(request):
@@ -91,7 +157,12 @@ def home(request):
         if not description:
             errors.append("Deskripsi produk wajib diisi.")
 
-        if theme not in ["Minimalis", "Premium", "Modern", "Natural"]:
+        if theme not in [
+            "Minimalis",
+            "Premium",
+            "Modern",
+            "Natural"
+        ]:
             errors.append("Silakan pilih tema desain.")
 
         if packaging_type not in valid_packaging_types:
@@ -134,7 +205,6 @@ def home(request):
                 "submitted": True,
             })
 
-      
             try:
                 result = generate_packaging(
                     product_name,
@@ -157,6 +227,5 @@ def home(request):
                 context["errors"] = [
                     f"Terjadi kesalahan saat memproses AI: {error}"
                 ]
-
 
     return render(request, "generator/index.html", context)

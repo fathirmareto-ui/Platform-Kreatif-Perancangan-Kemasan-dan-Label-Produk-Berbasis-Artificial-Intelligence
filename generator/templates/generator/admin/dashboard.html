@@ -1,0 +1,93 @@
+{% extends "generator/admin/base_admin.html" %}
+
+{% block title %}Admin Dashboard | KreatifAI{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-intro">
+    <p class="intro-subtitle">
+        Conceptual admin workspace
+    </p>
+
+    <h2>Administration overview</h2>
+
+    <p>
+        Monitor users, products, and AI-generated packaging designs
+        from one central administration panel.
+    </p>
+</div>
+
+
+<!-- STATISTICS -->
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-icon users-icon">♙</div>
+            <span>Users</span>
+        </div>
+
+        <h3>{{ total_users|default:"—" }}</h3>
+        <p>Total registered users</p>
+    </div>
+
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-icon products-icon">▣</div>
+            <span>Products</span>
+        </div>
+
+        <h3>{{ total_products|default:"—" }}</h3>
+        <p>Submitted products</p>
+    </div>
+
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-icon designs-icon">✦</div>
+            <span>Generated designs</span>
+        </div>
+
+        <h3>{{ total_designs|default:"—" }}</h3>
+        <p>AI-generated designs</p>
+    </div>
+
+</div>
+
+
+<!-- ADMINISTRATION INFORMATION -->
+<div class="overview-grid">
+
+    <div class="content-card capabilities-card">
+
+        <h3>Administrator capabilities</h3>
+
+        <ul class="capability-list">
+            <li>Manage user accounts</li>
+            <li>Review product submissions</li>
+            <li>Inspect generated output</li>
+            <li>Monitor event activity</li>
+            <li>Control administrator permissions</li>
+        </ul>
+
+    </div>
+
+
+    <div class="content-card future-card">
+
+        <span class="design-badge">DESIGN ONLY</span>
+
+        <h3>Future implementation</h3>
+
+        <p>
+            Requires server-side models, permissions,
+            event logging, and secured admin routes.
+        </p>
+
+    </div>
+
+</div>
+
+{% endblock %}
