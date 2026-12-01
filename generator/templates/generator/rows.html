@@ -1,0 +1,12 @@
+{% for p in projects %}
+    <a class="row" href="{% url 'project' p.pk %}">
+        <img alt="" src="{{ p.photo.url }}">
+        <div>
+            <strong>{{ p.product_name }}</strong>
+            <p>{{ p.theme|default:"Tema belum dipilih" }} · {{ p.updated|date:"d/m/Y H:i" }}</p>
+        </div><span>{% if p.status == "done" %}Lihat hasil{% elif p.status == "failed" %}Coba lagi{% else %}Lanjutkan{% endif %} →</span></a>{% empty %}
+        <div class="card empty">
+            <h3>Belum ada proyek di sini</h3>
+            <p>{% if saved %}Buka hasil desain lalu pilih Simpan proyek.{% else %}Mulai dengan satu foto produk untuk membuat desain pertamamu.{% endif %}</p>
+        </div>
+{% endfor %}

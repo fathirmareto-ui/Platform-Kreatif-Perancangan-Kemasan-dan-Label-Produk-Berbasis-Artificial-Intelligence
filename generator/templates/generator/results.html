@@ -1,0 +1,30 @@
+{% extends "generator/base.html" %}
+{% block heading %}Hasil Desain{% endblock %}
+{% block content %}
+    <p class="intro">Hasil proyek　/　{{ project.theme }}</p>
+    <h1>{{ project.product_name }}</h1>
+    <p>Pilih satu desain untuk melihat detail dan mengunduh PNG.</p>{% regroup project.designs.all by kind as groups %}
+    {% for group in groups %}
+        <h2>{{ group.grouper }}</h2>
+        <div class="results">
+            {% for d in group.list %}
+                <article class="card result"><a href="{% url 'preview' d.pk %}">
+                    <img src="{{ d.image.url }}" alt="{{ d.title }}">
+                    </a>
+                    <h3>{{ d.title }}</h3><a href="{% url 'preview' d.pk %}">Preview desain →</a>
+                </article>
+            {% endfor %}
+        </div>
+    {% endfor %}
+    <div class="actions">
+        <form method="post" action="{% url 'bookmark' project.pk %}">
+            {% csrf_token %}
+            <button name="save"
+                    value="{% if project.saved %}no{% else %}yes{% endif %}">{% if project.saved %}Hapus dari tersimpan{% else %}Simpan proyek{% endif %}</button>
+        </form>
+        <form method="post" action="{% url 'regenerate' project.pk %}">
+            {% csrf_token %}
+            <button class="secondary">Buat variasi baru</button>
+        </form>
+    </div>
+{% endblock %}

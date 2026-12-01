@@ -1,0 +1,16 @@
+KreatifAI - Rekaman user dan admin di satu laptop
+1. Hentikan server lama dengan Ctrl+C. Ekstrak seluruh ZIP ke folder baru.
+2. Klik Mulai-KreatifAI.bat dan tunggu alamat http://127.0.0.1:8000/.
+   Gunakan Windows dengan Python 3.12 atau 3.13 dan akses internet saat instalasi.
+3. Untuk membuat admin lokal pertama, klik Buat-Akun-Admin.bat di folder yang sama.
+   Masukkan username, email, lalu password dua kali. Password tidak terlihat saat diketik.
+4. Buka halaman awal, klik Login lalu Daftar untuk membuat akun user biasa.
+5. Demo user: unggah foto, pilih Kotak - mockup lokal dan Kemasan dan label,
+   pilih tema, lalu buka hasil. Mode ini berjalan tanpa ComfyUI.
+6. Klik Keluar, konfirmasi, lalu login lewat tombol yang sama dengan akun admin.
+   Dashboard admin Rista terbuka di /admin-dashboard/. Menu pengguna menampilkan
+   akun lokal dan ringkasan dashboard membaca jumlah proyek dan desain.
+   Products & Designs serta Activity Log mempertahankan tampilan contoh dari main.
+7. Selama rekaman, biarkan jendela server terbuka. Akun dan media tersimpan di folder ini.
+
+Versi gabungan main d62b456 dan fitur-user-figma 2822345.

@@ -1,0 +1,27 @@
+{% extends "generator/base.html" %}
+{% block heading %}Buat Desain{% endblock %}
+{% block content %}
+    <p class="intro">Langkah 2 dari 3　/　Tema desain</p>
+    <h1>Pilih arah visual</h1>
+    <p>Tentukan gaya desain untuk {{ project.product_name }}.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="themes">
+            {% for value,subtitle in themes %}
+                <label class="theme card">
+                    <div class="swatch s{{ forloop.counter }}">
+                        <i></i><i></i><i></i>
+                    </div><input type="radio"
+                                 name="theme"
+                                 value="{{ value }}"
+                                 required
+                                 {% if forloop.first %}checked{% endif %}><strong>{% if value == "Premium" %}Elegan{% else %}{{ value }}{% endif %}</strong>
+                    <p>{{ subtitle }}</p>
+                </label>
+            {% endfor %}
+        </div>
+        <div class="end">
+            <button>Generate desain →</button>
+        </div>
+    </form>
+{% endblock %}

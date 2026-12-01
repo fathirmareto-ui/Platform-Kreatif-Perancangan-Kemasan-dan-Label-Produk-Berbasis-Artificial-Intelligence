@@ -1,0 +1,35 @@
+{% extends "generator/base.html" %}
+{% block heading %}Preview Desain{% endblock %}
+{% block content %}
+    <p class="intro"><a href="{% url 'project' project.pk %}">← Semua variasi</a>
+    </p>
+    <h1>{{ design.title }}</h1>
+    <p>{{ project.product_name }} · {{ project.theme }}</p>
+    <div class="split">
+        <div class="card stage">
+            <img src="{{ design.image.url }}"
+                 alt="{{ design.title }} untuk {{ project.product_name }}">
+        </div>
+        <section class="card">
+            <h2>Detail desain</h2>
+            <dl>
+                <dt>Produk</dt>
+                <dd>
+                    {{ project.product_name }}
+                </dd>
+                <dt>Jenis</dt>
+                <dd>
+                    {{ design.kind }}
+                </dd>
+                <dt>Tema</dt>
+                <dd>
+                    {{ project.theme }}
+                </dd>
+                <dt>Format ekspor</dt>
+                <dd>
+                    PNG
+                </dd>
+            </dl><a class="btn" href="{% url 'download' design.pk %}">Unduh PNG ↓</a>
+        </section>
+    </div>
+{% endblock %}

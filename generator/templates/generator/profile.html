@@ -1,0 +1,13 @@
+{% extends "generator/base.html" %}
+{% block heading %}Pengaturan{% endblock %}
+{% block content %}
+    <h1>Profil pengguna</h1>
+    <form method="post" class="card narrow">
+        {% csrf_token %}
+        <p>{{ user.username }} · {{ user.email }}</p>
+        <label>
+            Nama tampilan<input name="name" maxlength="150" value="{{ user.first_name }}">
+        </label>
+        <button>Simpan perubahan</button>
+    </form>
+{% endblock %}

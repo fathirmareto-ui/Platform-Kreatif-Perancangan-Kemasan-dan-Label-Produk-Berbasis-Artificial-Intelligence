@@ -123,8 +123,8 @@ def _palette(theme):
     return themes.get(str(theme).strip().lower(), themes["modern"])
 
 
-def _artwork(name, desc, theme, photo, variant):
-    bg, accent, text = _palette(theme)[variant % 4]
+def _artwork(name, desc, theme, photo, variant, palette_offset=0):
+    bg, accent, text = _palette(theme)[(variant + palette_offset) % 4]
     canvas = Image.new("RGB", (AW, AH), bg)
     d = ImageDraw.Draw(canvas)
     v = variant % 4
