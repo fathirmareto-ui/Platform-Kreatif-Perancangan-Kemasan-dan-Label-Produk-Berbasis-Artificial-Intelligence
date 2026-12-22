@@ -281,13 +281,55 @@ def uploaded_media(request, path):
     return FileResponse(field.open("rb"))
 
 
+
 @staff_member_required(login_url="login")
 def admin_dashboard(request):
+    User = get_user_model()
+
+    # STATISTIK PENGGUNA
+    total_users = User.objects.count()
+    active_users = User.objects.filter(is_active=True).count()
+    inactive_users = User.objects.filter(is_active=False).count()
+
+    # STATISTIK PRODUK
+    total_products = Project.objects.count()
+    completed_products = Project.objects.filter(status="done").count()
+    processing_products = Project.objects.filter(status="working").count()
+
+    # STATISTIK DESAIN
+    total_designs = Design.objects.count()
+
+    # PRODUK TERBARU
+    recent_products = (
+        Project.objects
+        .select_related("owner")
+        .order_by("-updated")[:5]
+    )
+
+    # DESAIN TERBARU
+    recent_designs = (
+        Design.objects
+        .select_related("project", "project__owner")
+        .order_by("-pk")[:5]
+    )
+
+    context = {
+        "active_page": "dashboard",
+        "total_users": total_users,
+        "active_users": active_users,
+        "inactive_users": inactive_users,
+        "total_products": total_products,
+        "completed_products": completed_products,
+        "processing_products": processing_products,
+        "total_designs": total_designs,
+        "recent_products": recent_products,
+        "recent_designs": recent_designs,
+    }
+
     return render(
         request,
         "generator/admin/dashboard.html",
-        {"active_page": "dashboard", "total_users": get_user_model().objects.count(),
-         "total_products": Project.objects.count(), "total_designs": Design.objects.count()}
+        context
     )
 
 
