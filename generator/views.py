@@ -13,6 +13,9 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.db.models import Q
+from django.core.paginator import Paginator
+from django.contrib import messages
 from PIL import Image, ImageOps
 
 from .forms import ProductForm
@@ -333,23 +336,257 @@ def admin_dashboard(request):
     )
 
 
-# ==============================
+
+# ==========================================
 # MANAGE USERS
-# ==============================
+# ==========================================
 
 @staff_member_required(login_url="login")
 def manage_users(request):
+
     User = get_user_model()
 
-    users = User.objects.all().order_by("-date_joined")
+    # USER STATISTICS
+    total_users = User.objects.count()
+
+    active_users = User.objects.filter(
+        is_active=True
+    ).count()
+
+    inactive_users = User.objects.filter(
+        is_active=False
+    ).count()
+
+    # GET ALL USERS
+    users = User.objects.all()
+
+    # SEARCH
+    search = request.GET.get("search", "").strip()
+
+    if search:
+        users = users.filter(
+            Q(username__icontains=search) |
+            Q(email__icontains=search) |
+            Q(first_name__icontains=search) |
+            Q(last_name__icontains=search)
+        )
+
+    # ROLE FILTER
+    selected_role = request.GET.get("role", "all")
+
+    if selected_role == "superadmin":
+        users = users.filter(is_superuser=True)
+
+    elif selected_role == "admin":
+        users = users.filter(
+            is_staff=True,
+            is_superuser=False
+        )
+
+    elif selected_role == "user":
+        users = users.filter(
+            is_staff=False,
+            is_superuser=False
+        )
+
+    # STATUS FILTER
+    selected_status = request.GET.get("status", "all")
+
+    if selected_status == "active":
+        users = users.filter(is_active=True)
+
+    elif selected_status == "inactive":
+        users = users.filter(is_active=False)
+
+    # SORTING
+    selected_sort = request.GET.get("sort", "newest")
+
+    sort_options = {
+        "newest": "-date_joined",
+        "oldest": "date_joined",
+        "name_asc": "username",
+        "name_desc": "-username",
+    }
+
+    users = users.order_by(
+        sort_options.get(selected_sort, "-date_joined"),
+        "pk"
+    )
+
+    # FILTERED USER COUNT
+    filtered_count = users.count()
+
+    # PAGINATION
+    paginator = Paginator(users, 10)
+
+    page_number = request.GET.get("page")
+
+    users = paginator.get_page(page_number)
+
+    # CONTEXT
+    context = {
+        "active_page": "users",
+
+        "users": users,
+
+        "total_users": total_users,
+        "active_users": active_users,
+        "inactive_users": inactive_users,
+
+        "filtered_count": filtered_count,
+
+        "search": search,
+        "selected_role": selected_role,
+        "selected_status": selected_status,
+        "selected_sort": selected_sort,
+    }
 
     return render(
         request,
         "generator/admin/users.html",
-        {
-            "active_page": "users", "users": users
-        }
+        context
     )
+
+
+# ==========================================
+# ACTIVATE / DEACTIVATE USER
+# ==========================================
+
+@staff_member_required(login_url="login")
+@require_POST
+def toggle_user_status(request, pk):
+
+    User = get_user_model()
+
+    target_user = get_object_or_404(
+        User,
+        pk=pk
+    )
+
+    # PROTECT CURRENT ADMIN
+    if target_user.pk == request.user.pk:
+
+        messages.error(
+            request,
+            "Kamu tidak dapat menonaktifkan akun sendiri."
+        )
+
+        return redirect("manage_users")
+
+    # PROTECT SUPERUSER
+    if target_user.is_superuser:
+
+        messages.error(
+            request,
+            "Super Admin tidak dapat dinonaktifkan melalui halaman ini."
+        )
+
+        return redirect("manage_users")
+
+    # STAFF PROTECTION
+    if target_user.is_staff and not request.user.is_superuser:
+
+        messages.error(
+            request,
+            "Kamu tidak memiliki izin mengubah akun administrator."
+        )
+
+        return redirect("manage_users")
+
+    action = request.POST.get("action")
+
+    if action == "activate":
+
+        target_user.is_active = True
+
+        target_user.save(
+            update_fields=["is_active"]
+        )
+
+        messages.success(
+            request,
+            f"Akun {target_user.username} berhasil diaktifkan."
+        )
+
+    elif action == "deactivate":
+
+        target_user.is_active = False
+
+        target_user.save(
+            update_fields=["is_active"]
+        )
+
+        messages.success(
+            request,
+            f"Akun {target_user.username} berhasil dinonaktifkan."
+        )
+
+    else:
+
+        messages.error(
+            request,
+            "Permintaan tidak valid."
+        )
+
+    return redirect("manage_users")
+
+
+# ==========================================
+# DELETE USER
+# ==========================================
+
+@staff_member_required(login_url="login")
+@require_POST
+def delete_user(request, pk):
+
+    User = get_user_model()
+
+    target_user = get_object_or_404(
+        User,
+        pk=pk
+    )
+
+    # PROTECT CURRENT ADMIN
+    if target_user.pk == request.user.pk:
+
+        messages.error(
+            request,
+            "Kamu tidak dapat menghapus akun sendiri."
+        )
+
+        return redirect("manage_users")
+
+    # PROTECT SUPERUSER
+    if target_user.is_superuser:
+
+        messages.error(
+            request,
+            "Super Admin tidak dapat dihapus melalui halaman ini."
+        )
+
+        return redirect("manage_users")
+
+    # STAFF PROTECTION
+    if target_user.is_staff and not request.user.is_superuser:
+
+        messages.error(
+            request,
+            "Kamu tidak memiliki izin menghapus akun administrator."
+        )
+
+        return redirect("manage_users")
+
+    username = target_user.username
+
+    target_user.delete()
+
+    messages.success(
+        request,
+        f"Akun {username} berhasil dihapus."
+    )
+
+    return redirect("manage_users")
+
 
 # ==============================
 # PRODUCTS & DESIGNS

@@ -23,9 +23,19 @@ urlpatterns = [
 
     # MANAGE USERS
     path(
-        "admin-dashboard/users/",
-        views.manage_users,
-        name="manage_users"
+    "admin-dashboard/users/",
+    views.manage_users,
+    name="manage_users"
+    ),
+    path(
+    "admin-dashboard/users/<int:pk>/toggle-status/",
+    views.toggle_user_status,
+    name="toggle_user_status"
+    ),
+    path(
+    "admin-dashboard/users/<int:pk>/delete/",
+    views.delete_user,
+    name="delete_user"
     ),
 
     # PRODUCTS & DESIGNS
